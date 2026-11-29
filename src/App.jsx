@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyAjm9iI9WXzKWvGUJwL6PbVRBTgTT8HFIn",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyAJm9iI9WXkKWvGUUwL6PbVRBTgTT8HFIo",
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "history-duels.firebaseapp.com",
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "history-duels",
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "history-duels.firebasestorage.app",
