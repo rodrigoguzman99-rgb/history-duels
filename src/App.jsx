@@ -8,17 +8,26 @@ import {
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { 
-  getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, 
-  collection, query, where, getDocs 
+  getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, 
+  collection, query, where, getDocs, serverTimestamp 
 } from 'firebase/firestore';
 
+const getEnvVar = (key, fallback) => {
+  try {
+    if (typeof process !== 'undefined' && process.env && process.env[key]) {
+      return process.env[key];
+    }
+  } catch (e) {}
+  return fallback;
+};
+
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyAJm9iI9WXkKWvGUUwL6PbVRBTgTT8HFIo",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "history-duels.firebaseapp.com",
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "history-duels",
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "history-duels.firebasestorage.app",
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "473993411857",
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:473993411857:web:671bc6171ae5dbf47a6d29"
+  apiKey: getEnvVar('VITE_FIREBASE_API_KEY', "AIzaSyAJm9iI9WXkKWvGUUwL6PbVRBTgTT8HFIo"),
+  authDomain: getEnvVar('VITE_FIREBASE_AUTH_DOMAIN', "history-duels.firebaseapp.com"),
+  projectId: getEnvVar('VITE_FIREBASE_PROJECT_ID', "history-duels"),
+  storageBucket: getEnvVar('VITE_FIREBASE_STORAGE_BUCKET', "history-duels.firebasestorage.app"),
+  messagingSenderId: getEnvVar('VITE_FIREBASE_MESSAGING_SENDER_ID', "473993411857"),
+  appId: getEnvVar('VITE_FIREBASE_APP_ID', "1:473993411857:web:671bc6171ae5dbf47a6d29")
 };
 
 const isFirebaseConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PEGA_AQUI");
@@ -146,17 +155,10 @@ const HeraldicShield = ({ crestId, size = 'md' }) => {
   );
 };
 
-const INITIAL_QUESTIONS = [
+const SAMPLE_QUESTIONS = [
   { id: 1, question: "¿En qué año se produjo la Caída del Imperio Romano de Occidente?", options: ["476 d.C.", "1492 d.C.", "1789 d.C."], correct: 0 },
   { id: 2, question: "¿Qué tratado dividió el imperio de Carlomagno entre sus nietos en el año 843?", options: ["Tratado de Tordesillas", "Tratado de Verdún", "Tratado de Utrecht"], correct: 1 },
-  { id: 3, question: "¿Cuál de estos reyes es conocido como 'El Hechizado' en la historia de España?", options: ["Felipe II", "Carlos II", "Fernando VII"], correct: 1 },
-  { id: 4, question: "¿Qué gran batalla marítima tuvo lugar en 1571 contra el Imperio Otomano?", options: ["Batalla de Lepanto", "Batalla de Trafalgar", "Armada Invencible"], correct: 0 },
-  { id: 5, question: "¿Quién completó la primera vuelta al mundo tras la muerte de Magallanes?", options: ["Cristóbal Colón", "Juan Sebastián Elcano", "Francisco Pizarro"], correct: 1 },
-  { id: 6, question: "¿En qué siglo se desarrolló principalmente la Revolución Industrial?", options: ["Siglo XVI", "Siglos XVIII y XIX", "Siglo XX"], correct: 1 },
-  { id: 7, question: "¿Qué código legal mesopotámico es famoso por la ley del 'Ojo por ojo'?", options: ["Código de Justiniano", "Código de Hammurabi", "Leyes de Indias"], correct: 1 },
-  { id: 8, question: "¿Qué acontecimiento marca el inicio de la Edad Contemporánea en 1789?", options: ["Descubrimiento de América", "Revolución Francesa", "Caída de Constantinopla"], correct: 1 },
-  { id: 9, question: "¿Qué civilización construyó las pirámides de Guiza?", options: ["Imperio Romano", "Antiguo Egipto", "Imperio Persa"], correct: 1 },
-  { id: 10, question: "¿Quién fue la reina castellana que financió el viaje de Cristóbal Colón?", options: ["Isabel la Católica", "Juana la Loca", "Isabel II"], correct: 0 }
+  { id: 3, question: "¿Cuál de estos reyes es conocido como 'El Hechizado' en la historia de España?", options: ["Felipe II", "Carlos II", "Fernando VII"], correct: 1 }
 ];
 
 const ERA_THEMES = {
@@ -219,14 +221,15 @@ export default function App() {
   };
 
   const [decks, setDecks] = useState([
-    { id: 'default-deck', title: 'Historia Universal y de España (Plantilla)', questions: INITIAL_QUESTIONS }
+    { id: 'default-deck', title: 'Batería de Prueba (Ejemplo)', questions: SAMPLE_QUESTIONS }
   ]);
   const [activeDeckId, setActiveDeckId] = useState('default-deck');
   const [newDeckTitle, setNewDeckTitle] = useState('');
   const [showNewDeckInput, setShowNewDeckInput] = useState(false);
+  const [confirmDeleteDeck, setConfirmDeleteDeck] = useState(false);
 
   const activeDeck = decks.find(d => d.id === activeDeckId) || decks[0];
-  const questions = activeDeck?.questions || INITIAL_QUESTIONS;
+  const questions = activeDeck ? (activeDeck.questions || []) : [];
 
   const [showEditorModal, setShowEditorModal] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState(null);
@@ -242,19 +245,48 @@ export default function App() {
   const [tournamentState, setTournamentState] = useState('lobby');
   const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
   const [bracketRounds, setBracketRounds] = useState([]);
+  const [activeMatchQuestions, setActiveMatchQuestions] = useState([]);
   const [champion, setChampion] = useState(null);
+
+  // Sincronización precisa de reloj entre dispositivos (offset frente al servidor de Firestore)
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [nowTimestamp, setNowTimestamp] = useState(Date.now());
+  const getSyncedNow = () => Date.now() + serverOffsetMs;
 
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [joinPinInput, setJoinPinInput] = useState(urlPin);
   const [joinNameInput, setJoinNameInput] = useState('');
   const [joinCrestInput, setJoinCrestInput] = useState('lion');
 
+  // Calibrar el reloj del dispositivo contra Firestore al iniciar
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    const syncClock = async () => {
+      try {
+        const probeId = `clock-${Math.random().toString(36).slice(2, 10)}`;
+        const probeRef = doc(db, 'clock_sync', probeId);
+        const t0 = Date.now();
+        await setDoc(probeRef, { ts: serverTimestamp() });
+        const snap = await getDoc(probeRef);
+        const t1 = Date.now();
+        if (snap.exists() && snap.data().ts) {
+          const serverMs = snap.data().ts.toMillis();
+          const estimatedLocalAtServer = (t0 + t1) / 2;
+          setServerOffsetMs(serverMs - estimatedLocalAtServer);
+        }
+        await deleteDoc(probeRef).catch(() => {});
+      } catch (e) {
+        // Si las reglas bloquean clock_sync, usamos reloj local sin romper nada
+      }
+    };
+    syncClock();
+  }, []);
+
   useEffect(() => {
     if (tournamentState !== 'in_progress') return;
-    const interval = setInterval(() => setNowTimestamp(Date.now()), 200);
+    const interval = setInterval(() => setNowTimestamp(getSyncedNow()), 200);
     return () => clearInterval(interval);
-  }, [tournamentState]);
+  }, [tournamentState, serverOffsetMs]);
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -279,8 +311,8 @@ export default function App() {
       } else {
         const firstDeck = {
           ownerId: uid,
-          title: 'Historia Universal (3º ESO)',
-          questions: INITIAL_QUESTIONS,
+          title: 'Mi Primera Batería',
+          questions: [],
           updatedAt: Date.now()
         };
         const newRef = doc(collection(db, 'decks'));
@@ -318,6 +350,9 @@ export default function App() {
         setTournamentState(data.tournamentState || 'lobby');
         setCurrentRoundIndex(data.currentRoundIndex || 0);
         setBracketRounds(data.bracketRounds || []);
+        if (data.activeMatchQuestions) {
+          setActiveMatchQuestions(data.activeMatchQuestions);
+        }
         setChampion(data.champion || null);
       }
     });
@@ -360,7 +395,7 @@ export default function App() {
     const newDeckData = {
       ownerId: teacherUser?.uid || 'local',
       title: newDeckTitle.trim(),
-      questions: INITIAL_QUESTIONS.slice(0, 5),
+      questions: [],
       updatedAt: Date.now()
     };
 
@@ -376,7 +411,31 @@ export default function App() {
     }
     setNewDeckTitle('');
     setShowNewDeckInput(false);
-    showToast("Nueva batería de preguntas creada.", "success");
+    setConfirmDeleteDeck(false);
+    showToast("Nueva batería vacía creada. ¡Añade tus preguntas!", "success");
+  };
+
+  const handleDeleteCurrentDeck = async () => {
+    if (decks.length <= 1) {
+      showToast("Debes mantener al menos una batería en tu cuenta.", "warning");
+      setConfirmDeleteDeck(false);
+      return;
+    }
+
+    const deckToDeleteId = activeDeckId;
+    const remainingDecks = decks.filter(d => d.id !== deckToDeleteId);
+    setDecks(remainingDecks);
+    setActiveDeckId(remainingDecks[0].id);
+    setConfirmDeleteDeck(false);
+
+    if (isFirebaseConfigured && teacherUser && !deckToDeleteId.startsWith('default') && !deckToDeleteId.startsWith('deck-')) {
+      try {
+        await deleteDoc(doc(db, 'decks', deckToDeleteId));
+      } catch (err) {
+        console.error("Error borrando batería en Firestore:", err);
+      }
+    }
+    showToast("Batería eliminada por completo.", "success");
   };
 
   const handleSaveQuestion = async (e) => {
@@ -399,31 +458,33 @@ export default function App() {
 
     setDecks(decks.map(d => d.id === activeDeckId ? { ...d, questions: updatedQuestions } : d));
 
-    if (isFirebaseConfigured && teacherUser && !activeDeckId.startsWith('default')) {
+    if (isFirebaseConfigured && teacherUser && !activeDeckId.startsWith('default') && !activeDeckId.startsWith('deck-')) {
       await updateDoc(doc(db, 'decks', activeDeckId), {
         questions: updatedQuestions,
         updatedAt: Date.now()
       });
     }
 
-    setShowEditorModal(false);
+    setEditingQuestion(null);
+    setFormQuestion('');
+    setFormOptA('');
+    setFormOptB('');
+    setFormOptC('');
+    setFormCorrect(0);
     showToast("Pregunta guardada en tu batería.", "success");
   };
 
   const handleDeleteQuestion = async (qId) => {
-    if (questions.length <= 3) {
-      showToast("Mantén al menos 3 preguntas en la batería.", "warning");
-      return;
-    }
     const updatedQuestions = questions.filter(q => q.id !== qId);
     setDecks(decks.map(d => d.id === activeDeckId ? { ...d, questions: updatedQuestions } : d));
 
-    if (isFirebaseConfigured && teacherUser && !activeDeckId.startsWith('default')) {
+    if (isFirebaseConfigured && teacherUser && !activeDeckId.startsWith('default') && !activeDeckId.startsWith('deck-')) {
       await updateDoc(doc(db, 'decks', activeDeckId), {
         questions: updatedQuestions,
         updatedAt: Date.now()
       });
     }
+    showToast("Pregunta eliminada.", "info");
   };
 
   const handleStudentJoinSession = async (e) => {
@@ -531,10 +592,20 @@ export default function App() {
     return ERA_THEMES.final;
   };
 
-  const getRandomQuestion = (usedIds = []) => {
-    const available = questions.filter(q => !usedIds.includes(q.id));
-    if (available.length === 0) return questions[Math.floor(Math.random() * questions.length)];
-    return available[Math.floor(Math.random() * available.length)];
+  // Extrae preguntas EXCLUSIVAMENTE del pool de la batería activa; si se acaban, vuelve a barajar esa misma batería
+  const pickQuestionFromPool = (pool, usedIds = []) => {
+    const sourcePool = pool && pool.length > 0 ? pool : questions;
+    const available = sourcePool.filter(q => !usedIds.includes(q.id));
+    if (available.length > 0) {
+      return {
+        question: available[Math.floor(Math.random() * available.length)],
+        resetUsed: false
+      };
+    }
+    return {
+      question: sourcePool[Math.floor(Math.random() * sourcePool.length)],
+      resetUsed: true
+    };
   };
 
   const startTournament = async () => {
@@ -543,6 +614,13 @@ export default function App() {
       showToast("Se necesitan al menos 2 alumnos inscritos.", "error");
       return;
     }
+    if (!questions || questions.length < 1) {
+      showToast("La batería seleccionada no tiene preguntas. Añade al menos 1 pregunta antes de empezar.", "error");
+      return;
+    }
+
+    const lockedPool = JSON.parse(JSON.stringify(questions));
+    setActiveMatchQuestions(lockedPool);
 
     let shuffled = [...players].sort(() => Math.random() - 0.5);
     let targetTier = total > 16 ? 16 : total > 8 ? 8 : total > 4 ? 4 : total > 2 ? 2 : 1;
@@ -552,9 +630,10 @@ export default function App() {
     const byePlayers = shuffled.slice(0, numByes);
     const activeRound1Players = shuffled.slice(numByes);
 
+    const syncedStartTime = getSyncedNow();
     const initialMatches = [];
     for (let i = 0; i < activeRound1Players.length; i += 2) {
-      const q = getRandomQuestion();
+      const { question: q } = pickQuestionFromPool(lockedPool, []);
       initialMatches.push({
         id: `r0-m${i / 2}`,
         p1: activeRound1Players[i],
@@ -567,7 +646,7 @@ export default function App() {
         p1LockedChoice: null,
         p2LockedChoice: null,
         turn: 'both',
-        questionStartTime: Date.now(),
+        questionStartTime: syncedStartTime,
         lastOutcome: null
       });
     }
@@ -589,6 +668,7 @@ export default function App() {
 
     await syncRoomToCloud({
       bracketRounds: newRounds,
+      activeMatchQuestions: lockedPool,
       currentRoundIndex: 0,
       tournamentState: 'in_progress',
       champion: null
@@ -599,9 +679,10 @@ export default function App() {
     const newRounds = JSON.parse(JSON.stringify(bracketRounds));
     const currentRound = newRounds[currentRoundIndex];
     const match = currentRound?.matches.find(m => m.id === matchId);
+    const syncedNow = getSyncedNow();
 
     if (!match || match.winner) return;
-    if (match.questionStartTime && Date.now() - match.questionStartTime < READING_LOCK_MS) return;
+    if (match.questionStartTime && syncedNow - match.questionStartTime < READING_LOCK_MS) return;
 
     const isP1 = match.p1.id === playerId;
     const q = match.currentQuestion;
@@ -619,8 +700,8 @@ export default function App() {
           scorerId: playerId,
           scorerName: isP1 ? match.p1.name : match.p2.name,
           correctText: q.options[q.correct],
-          timestamp: Date.now()
-        });
+          timestamp: syncedNow
+        }, syncedNow);
       } else {
         match.turn = isP1 ? 'p2_retry' : 'p1_retry';
       }
@@ -636,16 +717,16 @@ export default function App() {
           scorerId: playerId,
           scorerName: isP1 ? match.p1.name : match.p2.name,
           correctText: q.options[q.correct],
-          timestamp: Date.now()
-        });
+          timestamp: syncedNow
+        }, syncedNow);
       } else {
         resolveQuestionOutcome(match, {
           type: 'both_failed',
           scorerId: null,
           scorerName: null,
           correctText: q.options[q.correct],
-          timestamp: Date.now()
-        });
+          timestamp: syncedNow
+        }, syncedNow);
       }
     }
 
@@ -653,20 +734,21 @@ export default function App() {
     await syncRoomToCloud({ bracketRounds: newRounds });
   };
 
-  const resolveQuestionOutcome = (match, outcome) => {
+  const resolveQuestionOutcome = (match, outcome, syncedNow) => {
     match.lastOutcome = outcome;
     if (match.score1 >= 2) {
       match.winner = match.p1;
     } else if (match.score2 >= 2) {
       match.winner = match.p2;
     } else {
-      const nextQ = getRandomQuestion(match.usedQuestionIds);
+      const pool = activeMatchQuestions.length > 0 ? activeMatchQuestions : questions;
+      const { question: nextQ, resetUsed } = pickQuestionFromPool(pool, match.usedQuestionIds);
       match.currentQuestion = nextQ;
-      match.usedQuestionIds.push(nextQ.id);
+      match.usedQuestionIds = resetUsed ? [nextQ.id] : [...match.usedQuestionIds, nextQ.id];
       match.p1LockedChoice = null;
       match.p2LockedChoice = null;
       match.turn = 'both';
-      match.questionStartTime = Date.now() + FEEDBACK_TRANSITION_MS;
+      match.questionStartTime = syncedNow + FEEDBACK_TRANSITION_MS;
     }
   };
 
@@ -693,9 +775,11 @@ export default function App() {
     const nextByes = shuffled.slice(0, numByes);
     const activePlayers = shuffled.slice(numByes);
 
+    const pool = activeMatchQuestions.length > 0 ? activeMatchQuestions : questions;
+    const syncedStartTime = getSyncedNow();
     const nextMatches = [];
     for (let i = 0; i < activePlayers.length; i += 2) {
-      const q = getRandomQuestion();
+      const { question: q } = pickQuestionFromPool(pool, []);
       nextMatches.push({
         id: `r${currentRoundIndex + 1}-m${i / 2}`,
         p1: activePlayers[i],
@@ -708,7 +792,7 @@ export default function App() {
         p1LockedChoice: null,
         p2LockedChoice: null,
         turn: 'both',
-        questionStartTime: Date.now(),
+        questionStartTime: syncedStartTime,
         lastOutcome: null
       });
     }
@@ -961,7 +1045,7 @@ export default function App() {
                 {tournamentState === 'lobby' && (
                   <button
                     onClick={startTournament}
-                    disabled={players.length < 2}
+                    disabled={players.length < 2 || questions.length === 0}
                     className="w-full bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-slate-950 font-black py-2.5 px-4 rounded-xl transition shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <Play className="w-5 h-5 fill-current" />
@@ -1005,19 +1089,28 @@ export default function App() {
                   <form onSubmit={handleCreateNewDeck} className="flex gap-1.5">
                     <input
                       type="text"
-                      placeholder="Nombre (ej: 4º ESO Guerra Fría)"
+                      placeholder="Nombre de la nueva batería..."
                       value={newDeckTitle}
                       onChange={(e) => setNewDeckTitle(e.target.value)}
                       className="flex-1 bg-slate-900 border border-amber-600 rounded-lg px-2 py-1 text-xs text-white"
                     />
                     <button type="submit" className="bg-amber-500 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-xs">Crear</button>
+                    <button type="button" onClick={() => setShowNewDeckInput(false)} className="bg-slate-800 text-slate-300 px-2 py-1 rounded-lg text-xs">✕</button>
                   </form>
+                ) : confirmDeleteDeck ? (
+                  <div className="flex items-center justify-between gap-2 bg-rose-950/70 border border-rose-500/60 rounded-lg px-2.5 py-1.5">
+                    <span className="text-[11px] font-bold text-rose-200 truncate">¿Borrar "{activeDeck?.title}"?</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button onClick={handleDeleteCurrentDeck} className="bg-rose-600 hover:bg-rose-500 text-white font-bold px-2 py-0.5 rounded text-[11px]">Sí, borrar</button>
+                      <button onClick={() => setConfirmDeleteDeck(false)} className="bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[11px]">No</button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="flex items-center gap-1.5">
                     <select
                       value={activeDeckId}
-                      onChange={(e) => setActiveDeckId(e.target.value)}
-                      className="flex-1 bg-slate-900 border border-amber-800/60 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-semibold focus:outline-none"
+                      onChange={(e) => { setActiveDeckId(e.target.value); setConfirmDeleteDeck(false); }}
+                      className="flex-1 bg-slate-900 border border-amber-800/60 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 font-semibold focus:outline-none truncate"
                     >
                       {decks.map(d => (
                         <option key={d.id} value={d.id}>{d.title}</option>
@@ -1025,11 +1118,20 @@ export default function App() {
                     </select>
                     <button
                       onClick={() => setShowNewDeckInput(true)}
-                      title="Nueva batería de preguntas"
+                      title="Nueva batería de preguntas vacía"
                       className="bg-slate-900 hover:bg-slate-800 border border-amber-700/50 text-amber-300 p-1.5 rounded-lg"
                     >
                       <FolderPlus className="w-4 h-4" />
                     </button>
+                    {decks.length > 1 && (
+                      <button
+                        onClick={() => setConfirmDeleteDeck(true)}
+                        title="Eliminar esta batería por completo"
+                        className="bg-slate-900 hover:bg-rose-950 border border-rose-800/50 text-rose-400 p-1.5 rounded-lg"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1238,9 +1340,11 @@ export default function App() {
             </div>
           ) : (() => {
             const currentStudent = players.find(p => p.id === selectedStudentId);
-            const activeMatch = bracketRounds[currentRoundIndex]?.matches.find(
+            const activeRoundData = bracketRounds[currentRoundIndex];
+            const activeMatch = activeRoundData?.matches.find(
               m => m.p1.id === selectedStudentId || m.p2.id === selectedStudentId
             );
+            const hasByeInCurrentRound = activeRoundData?.byePlayers?.some(p => p.id === selectedStudentId);
 
             return (
               <div className="bg-slate-950 border-4 border-amber-900/60 rounded-[32px] p-5 shadow-2xl min-h-[480px] flex flex-col justify-between">
@@ -1262,11 +1366,19 @@ export default function App() {
                   </div>
                 )}
 
-                {tournamentState === 'in_progress' && !activeMatch && (
+                {tournamentState === 'in_progress' && !activeMatch && hasByeInCurrentRound && (
                   <div className="my-auto text-center py-8 space-y-3">
                     <Medal className="w-12 h-12 text-amber-400 mx-auto animate-bounce" />
-                    <p className="text-xs font-bold text-amber-300">¡Pase Directo!</p>
-                    <p className="text-[11px] text-slate-400">Avanzas automáticamente a la siguiente ronda.</p>
+                    <p className="text-sm font-serif font-bold text-amber-300">¡Pase Directo!</p>
+                    <p className="text-xs text-slate-400 px-4">Avanzas automáticamente a la siguiente ronda mientras se resuelven los duelos actuales.</p>
+                  </div>
+                )}
+
+                {tournamentState === 'in_progress' && !activeMatch && !hasByeInCurrentRound && (
+                  <div className="my-auto text-center py-8 space-y-3 bg-slate-900/80 border-2 border-rose-900/60 rounded-2xl p-5">
+                    <XCircle className="w-12 h-12 text-rose-500 mx-auto" />
+                    <h4 className="text-base font-serif font-bold text-rose-400">HAS SIDO ELIMINADO</h4>
+                    <p className="text-xs text-slate-300">Caíste en una ronda anterior. ¡Sigue el resto del campeonato en la pizarra!</p>
                   </div>
                 )}
 
@@ -1457,15 +1569,19 @@ export default function App() {
             </form>
 
             <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
-              {questions.map((q, idx) => (
-                <div key={q.id} className="bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate text-slate-200"><strong>{idx + 1}.</strong> {q.question}</span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button onClick={() => { setEditingQuestion(q); setFormQuestion(q.question); setFormOptA(q.options[0]); setFormOptB(q.options[1]); setFormOptC(q.options[2]); setFormCorrect(q.correct); }} className="text-amber-400 hover:underline">Editar</button>
-                    <button onClick={() => handleDeleteQuestion(q.id)} className="text-rose-400 hover:underline">Borrar</button>
+              {questions.length === 0 ? (
+                <p className="text-center text-xs text-slate-500 py-4">Esta batería está vacía. Añade tu primera pregunta arriba.</p>
+              ) : (
+                questions.map((q, idx) => (
+                  <div key={q.id} className="bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate text-slate-200"><strong>{idx + 1}.</strong> {q.question}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button onClick={() => { setEditingQuestion(q); setFormQuestion(q.question); setFormOptA(q.options[0]); setFormOptB(q.options[1]); setFormOptC(q.options[2]); setFormCorrect(q.correct); }} className="text-amber-400 hover:underline">Editar</button>
+                      <button onClick={() => handleDeleteQuestion(q.id)} className="text-rose-400 hover:underline">Borrar</button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
