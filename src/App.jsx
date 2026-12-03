@@ -46,25 +46,34 @@ if (isFirebaseConfigured) {
 }
 
 const HERALDIC_CRESTS = [
-  { id: 'lion', name: 'León Dorado', pngUrl: '/escudos/leon.png' },
-  { id: 'bull', name: 'Toro Bravío', pngUrl: '/escudos/toro.png' },
-  { id: 'eagle', name: 'Águila Imperial', pngUrl: '/escudos/aguila.png' },
-  { id: 'tower', name: 'Torre Fortificada', pngUrl: '/escudos/torre.png' },
-  { id: 'horse', name: 'Corcel de Guerra', pngUrl: '/escudos/caballo.png' },
-  { id: 'sword', name: 'Espada Cruzada', pngUrl: '/escudos/espada.png' },
-  { id: 'crown', name: 'Corona Real', pngUrl: '/escudos/corona.png' },
-  { id: 'wolf', name: 'Lobo del Norte', pngUrl: '/escudos/lobo.png' }
+  { id: 'aguila', name: 'Águila', pngUrl: '/escudos/aguila.png' },
+  { id: 'caballo', name: 'Caballo', pngUrl: '/escudos/caballo.png' },
+  { id: 'cisne', name: 'Cisne', pngUrl: '/escudos/cisne.png' },
+  { id: 'estrella', name: 'Estrella', pngUrl: '/escudos/estrella.png' },
+  { id: 'galgo', name: 'Galgo', pngUrl: '/escudos/galgo.png' },
+  { id: 'leon', name: 'León', pngUrl: '/escudos/leon.png' },
+  { id: 'lobo', name: 'Lobo', pngUrl: '/escudos/lobo.png' },
+  { id: 'oso', name: 'Oso', pngUrl: '/escudos/oso.png' },
+  { id: 'rosa', name: 'Rosa', pngUrl: '/escudos/rosa.png' },
+  { id: 'timon', name: 'Timón', pngUrl: '/escudos/timon.png' },
+  { id: 'toro', name: 'Toro', pngUrl: '/escudos/toro.png' },
+  { id: 'tridente', name: 'Tridente', pngUrl: '/escudos/tridente.png' }
 ];
 
 const HeraldicShield = ({ crestId, size = 'md' }) => {
   const [imgFailed, setImgFailed] = useState(false);
-  const crest = HERALDIC_CRESTS.find(c => c.id === crestId) || HERALDIC_CRESTS[0];
+  const crest = HERALDIC_CRESTS.find(c => c.id === crestId) || HERALDIC_CRESTS.find(c => c.id === 'leon') || HERALDIC_CRESTS[0];
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [crestId]);
 
   const sizeClasses = {
     xs: 'w-5 h-6',
     sm: 'w-7 h-8',
     md: 'w-11 h-12',
-    lg: 'w-20 h-22'
+    lg: 'w-20 h-22',
+    picker: 'w-16 h-16 sm:w-20 sm:h-20'
   };
 
   if (!imgFailed) {
@@ -73,89 +82,31 @@ const HeraldicShield = ({ crestId, size = 'md' }) => {
         src={crest.pngUrl}
         alt={crest.name}
         onError={() => setImgFailed(true)}
-        className={`${sizeClasses[size] || sizeClasses.md} object-contain shrink-0 drop-shadow-md`}
+        className={`${sizeClasses[size] || sizeClasses.md} object-contain shrink-0 drop-shadow-md select-none`}
       />
     );
   }
 
-  const renderCrestContent = () => {
-    switch (crestId) {
-      case 'lion':
-        return (
-          <g>
-            <path d="M14 14 L50 8 L86 14 L84 54 C80 76 50 94 50 94 C50 94 20 76 16 54 Z" fill="#14110f" stroke="#f59e0b" strokeWidth="4.5" />
-            <path d="M50 18 L45 26 L35 21 L36 30 L25 29 L30 39 L22 45 L30 51 L25 61 L35 63 L34 73 L44 71 L50 81 L56 71 L66 73 L65 63 L75 61 L70 51 L78 45 L70 39 L75 29 L64 30 L65 21 L55 26 Z" fill="#eab308" />
-            <path d="M36 36 C36 29 64 29 64 36 L62 52 L55 61 L45 61 L38 52 Z" fill="#facc15" />
-            <polygon points="39,41 47,43 41,45" fill="#14110f" />
-            <polygon points="61,41 53,43 59,45" fill="#14110f" />
-            <polygon points="46,50 54,50 50,55" fill="#14110f" />
-          </g>
-        );
-      case 'bull':
-        return (
-          <g>
-            <path d="M16 14 Q50 8 84 14 L82 52 C80 76 50 94 50 94 C50 94 20 76 18 52 Z" fill="#1c1917" stroke="#78716c" strokeWidth="5" />
-            <path d="M33 34 C16 32 8 22 16 11 C15 20 22 25 35 26 Z" fill="#f8fafc" />
-            <path d="M67 34 C84 32 92 22 84 11 C85 20 78 25 65 26 Z" fill="#f8fafc" />
-            <path d="M34 27 L66 27 L71 42 L61 68 L39 68 L29 42 Z" fill="#dc2626" />
-            <polygon points="36,42 45,45 38,47" fill="#ffffff" />
-            <polygon points="64,42 55,45 62,47" fill="#ffffff" />
-            <rect x="40" y="57" width="20" height="10" rx="4" fill="#71717a" />
-          </g>
-        );
-      case 'eagle':
-        return (
-          <g>
-            <path d="M22 18 L38 14 L50 22 L62 14 L78 18 L82 54 C78 76 50 92 50 92 C50 92 22 76 18 54 Z" fill="#1e3a8a" stroke="#eab308" strokeWidth="5" />
-            <path d="M44 46 C30 38 22 22 25 8 C20 12 16 20 17 28 C13 24 11 32 14 40 C11 40 12 49 18 54 C24 58 34 57 42 54 Z" fill="#78350f" />
-            <path d="M56 46 C70 38 78 22 75 8 C80 12 84 20 83 28 C87 24 89 32 86 40 C89 40 88 49 82 54 C76 58 66 57 58 54 Z" fill="#78350f" />
-            <path d="M44 42 C44 34 56 34 56 42 L58 62 L50 74 L42 62 Z" fill="#92400e" />
-            <circle cx="50" cy="36" r="6" fill="#92400e" />
-            <path d="M55 35 L62 38 L55 40 Z" fill="#fde047" />
-          </g>
-        );
-      case 'tower':
-        return (
-          <g>
-            <path d="M14 10 L86 10 L86 52 C86 76 50 94 50 94 C50 94 14 76 14 52 Z" fill="#334155" stroke="#cbd5e1" strokeWidth="5" />
-            <path d="M34 32 L34 24 L40 24 L40 30 L47 30 L47 24 L53 24 L53 30 L60 30 L60 24 L66 24 L66 32 L63 36 L65 72 L35 72 L37 36 Z" fill="#f8fafc" />
-            <path d="M45 72 L45 56 C45 52 55 52 55 56 L55 72 Z" fill="#1e293b" />
-          </g>
-        );
-      case 'horse':
-        return (
-          <g>
-            <path d="M22 24 Q50 18 78 24 L75 56 C72 74 50 88 50 88 C50 88 28 74 25 56 Z" fill="#f8fafc" stroke="#1e293b" strokeWidth="4" />
-            <path d="M47 32 L53 30 L58 36 L58 48 L63 45 L66 53 L60 58 L55 55 L56 68 L52 74 L48 73 L50 63 L44 65 L40 71 L37 68 L42 58 L44 49 L35 51 L31 46 L35 43 L43 44 L44 38 L40 37 L42 33 Z" fill="#0f172a" />
-          </g>
-        );
-      case 'sword':
-        return (
-          <g>
-            <path d="M12 10 L88 10 L84 54 C80 76 50 94 50 94 C50 94 20 76 16 54 Z" fill="#0f172a" stroke="#38bdf8" strokeWidth="5" />
-            <path d="M30 24 L70 64 M70 24 L30 64" stroke="#e2e8f0" strokeWidth="5" strokeLinecap="round" />
-          </g>
-        );
-      case 'crown':
-        return (
-          <g>
-            <path d="M14 10 C32 16 68 16 86 10 L84 54 C80 76 50 94 50 94 C50 94 20 76 16 54 Z" fill="#422006" stroke="#facc15" strokeWidth="5" />
-            <path d="M28 62 L26 36 L40 48 L50 28 L60 48 L74 36 L72 62 Z" fill="#facc15" />
-          </g>
-        );
-      default:
-        return (
-          <g>
-            <path d="M14 10 L86 10 L82 54 C78 76 50 94 50 94 C50 94 22 76 18 54 Z" fill="#1e293b" stroke="#818cf8" strokeWidth="5" />
-            <path d="M32 22 L42 34 L58 34 L68 22 L70 46 L50 74 L30 46 Z" fill="#c7d2fe" />
-          </g>
-        );
-    }
-  };
-
   return (
     <svg viewBox="0 0 100 100" className={`${sizeClasses[size] || sizeClasses.md} shrink-0 drop-shadow-md`}>
-      {renderCrestContent()}
+      <path
+        d="M14 12 L50 7 L86 12 L84 54 C80 76 50 94 50 94 C50 94 20 76 16 54 Z"
+        fill="#1e293b"
+        stroke="#f59e0b"
+        strokeWidth="5"
+      />
+      <circle cx="50" cy="48" r="18" fill="#fbbf24" fillOpacity="0.2" stroke="#fbbf24" strokeWidth="3" />
+      <text
+        x="50"
+        y="54"
+        textAnchor="middle"
+        fill="#fde68a"
+        fontSize="20"
+        fontWeight="900"
+        fontFamily="serif"
+      >
+        {crest.name.charAt(0)}
+      </text>
     </svg>
   );
 };
@@ -283,7 +234,7 @@ export default function App() {
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [joinPinInput, setJoinPinInput] = useState(urlPin);
   const [joinNameInput, setJoinNameInput] = useState('');
-  const [joinCrestInput, setJoinCrestInput] = useState('lion');
+  const [joinCrestInput, setJoinCrestInput] = useState('leon');
 
   useEffect(() => {
     if (tournamentState !== 'in_progress') return;
@@ -1361,9 +1312,9 @@ export default function App() {
 
       {/* VISTA ALUMNO */}
       {roleMode === 'student' && (
-        <main className="flex-1 p-4 max-w-md mx-auto w-full flex flex-col justify-center">
+        <main className="flex-1 p-4 max-w-lg mx-auto w-full flex flex-col justify-center">
           {!selectedStudentId ? (
-            <div className="bg-slate-950 border-4 border-amber-800/70 rounded-[32px] p-6 shadow-2xl space-y-5">
+            <div className="bg-slate-950 border-4 border-amber-800/70 rounded-[32px] p-5 sm:p-6 shadow-2xl space-y-5">
               <div className="text-center space-y-2">
                 <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-yellow-700 rounded-2xl flex items-center justify-center mx-auto shadow-lg">
                   <Swords className="w-7 h-7 text-slate-950" />
@@ -1400,7 +1351,7 @@ export default function App() {
 
                 <div>
                   <label className="block text-[10px] uppercase tracking-widest text-amber-400 font-bold mb-2">Elige tu Escudo Heráldico</label>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 gap-3">
                     {HERALDIC_CRESTS.map((crest) => {
                       const isSelected = joinCrestInput === crest.id;
                       return (
@@ -1408,13 +1359,15 @@ export default function App() {
                           key={crest.id}
                           type="button"
                           onClick={() => setJoinCrestInput(crest.id)}
-                          className={`p-2 rounded-xl border-2 flex flex-col items-center justify-center transition ${
-                            isSelected ? 'bg-amber-950/90 border-amber-400 scale-105 shadow-lg' : 'bg-slate-900 border-slate-800 opacity-80'
+                          className={`p-3 rounded-2xl border-2 flex flex-col items-center justify-center transition ${
+                            isSelected
+                              ? 'bg-amber-950/90 border-amber-400 scale-[1.03] shadow-xl ring-2 ring-amber-400/30'
+                              : 'bg-slate-900 border-slate-800 opacity-85 hover:opacity-100 hover:border-amber-700/60'
                           }`}
                         >
-                          <HeraldicShield crestId={crest.id} size="md" />
-                          <span className={`text-[9px] font-bold truncate w-full text-center mt-1 ${isSelected ? 'text-amber-300' : 'text-slate-400'}`}>
-                            {crest.name.split(' ')[0]}
+                          <HeraldicShield crestId={crest.id} size="picker" />
+                          <span className={`text-[11px] font-extrabold truncate w-full text-center mt-1.5 ${isSelected ? 'text-amber-300' : 'text-slate-300'}`}>
+                            {crest.name}
                           </span>
                         </button>
                       );
